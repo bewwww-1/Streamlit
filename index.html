@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ผู้ช่วยตอบคำถามระเบียบองค์กร</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#f2f5f7;--sf:#fff;--ink:#14202b;--mute:#5b6b78;--line:#d7dfe5;--ac:#0b6e8a;--acs:#e1f0f5;--hl:#fff1b8}
+@media(prefers-color-scheme:dark){:root{--bg:#10171c;--sf:#18222a;--ink:#e8eef2;--mute:#93a4b1;--line:#2b3a45;--ac:#5bc0de;--acs:#1c3340;--hl:#4a3f12}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;display:flex;flex-direction:column}
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--sf);display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+h1{font-size:1.1rem;margin:0;font-weight:600}header p{margin:0;color:var(--mute);font-size:.85rem}
+.tools{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:.85rem;flex-wrap:wrap}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--sf);color:var(--ink);border-radius:8px;padding:6px 12px}
+button:hover,.btn:hover{border-color:var(--ac)}:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main{flex:1;overflow-y:auto;padding:20px;width:100%;max-width:820px;margin:0 auto}
+.msg{margin:0 0 18px;max-width:100%}.u{margin-left:auto;width:fit-content;max-width:85%;background:var(--ac);color:#fff;padding:8px 14px;border-radius:14px 14px 2px 14px}
+@media(prefers-color-scheme:dark){.u{color:#06222c}}
+.a{background:var(--sf);border:1px solid var(--line);border-radius:2px 14px 14px 14px;padding:12px 16px}
+.cite{display:inline-block;background:var(--hl);border-radius:4px;padding:0 5px;font-size:.85em}
+.src{margin-top:10px;font-size:.85rem;color:var(--mute)}.src summary{cursor:pointer}
+.src div{border-left:3px solid var(--ac);padding:2px 10px;margin:8px 0}.src b{color:var(--ink)}
+.meta{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.8rem;color:var(--mute)}.meta button{padding:1px 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{background:var(--acs);border-color:transparent;border-radius:99px}
+footer{padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--sf)}
+form{display:flex;gap:8px;max-width:820px;margin:0 auto}
+input[type=text]{flex:1;font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+form button{background:var(--ac);color:#fff;border-color:var(--ac);padding:10px 20px}@media(prefers-color-scheme:dark){form button{color:#06222c}}
+.err{color:#c0392b}label{display:flex;gap:6px;align-items:center}
+</style></head><body>
+<header><div><h1>📚 ผู้ช่วยตอบคำถามระเบียบองค์กร</h1><p>ตอบจากเอกสารเท่านั้น พร้อมอ้างอิงหน้า</p></div>
+<div class="tools">
+<label><input type="checkbox" id="sample" checked> เอกสารตัวอย่าง</label>
+<label class="btn">อัปโหลด PDF<input type="file" id="file" accept=".pdf" multiple hidden></label>
+<span id="files"></span><span id="stat">ยังไม่มีสถิติ</span><button id="csv">โหลด log</button>
+</div></header>
+<main id="chat"><div class="msg"><p>ถามเรื่องการลา สวัสดิการ หรือการเบิกจ่ายได้เลย ตัวอย่างคำถาม:</p>
+<div class="chips"><button>ลาป่วยได้กี่วัน?</button><button>เบิกค่ารักษาพยาบาลผู้ป่วยนอกได้เท่าไหร่?</button><button>WFH ได้กี่วันต่อสัปดาห์?</button><button>ลาพักร้อนต้องแจ้งล่วงหน้ากี่วัน?</button></div></div></main>
+<footer><form id="f"><input type="text" id="q" placeholder="พิมพ์คำถามเกี่ยวกับระเบียบ/สวัสดิการ..." autocomplete="off" required><button id="go">ถาม</button></form></footer>
+<script>
+const $=id=>document.getElementById(id),chat=$('chat');let docs=[],log=[];
+try{log=JSON.parse(localStorage.getItem('qalog')||'[]')}catch(e){}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+? หน้า \d+)\]/g,'<span class="cite">$1</span>').replace(/\n/g,'<br>');
+function stat(){const n=log.length;if(!n)return;const fb=log.filter(l=>l.fb),up=fb.filter(l=>l.fb=='up').length;
+$('stat').textContent=`${n} คำถาม · เฉลี่ย ${(log.reduce((a,l)=>a+l.latency,0)/n).toFixed(1)} วิ`+(fb.length?` · 👍 ${Math.round(up/fb.length*100)}%`:'')}
+function save(){try{localStorage.setItem('qalog',JSON.stringify(log))}catch(e){}stat()}
+function add(html,cls){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+async function ask(q){
+ add(esc(q),'u');const w=add('กำลังค้นหาและเรียบเรียงคำตอบ...','a');$('go').disabled=true;
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,useSample:$('sample').checked,docs})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+  const i=log.push({time:new Date().toISOString(),question:q,answer:j.answer,top:j.sources[0].source+' p.'+j.sources[0].page,score:j.sources[0].score,latency:j.latency,fb:''})-1;save();
+  w.innerHTML=fmt(j.answer)+`<details class="src"><summary>แหล่งอ้างอิง ${j.sources.length} ชิ้น</summary>${j.sources.map(s=>`<div><b>${esc(s.source)} หน้า ${s.page}</b> (ความเกี่ยวข้อง ${s.score})<br>${esc(s.text)}</div>`).join('')}</details>
+  <div class="meta">${j.latency} วินาที <button data-i="${i}" data-v="up" aria-label="ตอบตรง">👍</button><button data-i="${i}" data-v="down" aria-label="ตอบไม่ตรง">👎</button></div>`;
+ }catch(e){w.innerHTML=`<span class="err">${esc(String(e.message))}</span>`}
+ $('go').disabled=false;chat.scrollTop=chat.scrollHeight}
+$('f').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').value='';ask(q)}};
+chat.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v){log[b.dataset.i].fb=b.dataset.v;save();b.parentNode.innerHTML='ขอบคุณสำหรับ feedback'}else ask(b.textContent)};
+$('file').onchange=async e=>{$('files').textContent='กำลังอ่าน PDF...';
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ for(const f of e.target.files){try{const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pages=[];
+  for(let p=1;p<=pdf.numPages;p++){const t=await(await pdf.getPage(p)).getTextContent();const text=t.items.map(i=>i.str).join(' ').trim();if(text)pages.push({page:p,text})}
+  if(pages.length)docs.push({name:f.name,pages});else alert(f.name+': อ่านข้อความไม่ได้ (อาจเป็นไฟล์สแกน)')}catch(x){alert('อ่านไฟล์ไม่ได้: '+f.name)}}
+ $('files').textContent=docs.length?`📎 ${docs.length} ไฟล์`:''};
+$('csv').onclick=()=>{const rows=[['time','question','answer','top','score','latency_s','feedback'],...log.map(l=>[l.time,l.question,l.answer,l.top,l.score,l.latency,l.fb])];
+ const c=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""').replace(/\n/g,' ')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+c],{type:'text/csv'}));a.download='qa_log.csv';a.click()};
+stat();
+</script></body></html>

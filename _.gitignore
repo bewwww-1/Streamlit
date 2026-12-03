@@ -1,7 +1,3 @@
-qa_log.csv
 .env
-.streamlit/secrets.toml
+.vercel
 __pycache__/
-*.pyc
-venv/
-.venv/

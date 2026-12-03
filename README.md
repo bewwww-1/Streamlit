@@ -1,23 +1,10 @@
-# AI Knowledge Base & Policy Q&A Assistant (RAG)
+# Policy Q&A Assistant (RAG) - Vercel
 
-IT232 AI Transformation Project - หัวข้อ 7
+หน้าเว็บ `index.html` + Python serverless `api/chat.py` (เรียก Gemini ผ่าน REST ไม่ต้องติดตั้งแพ็กเกจ)
 
-ผู้ช่วยตอบคำถามระเบียบ สวัสดิการ และคู่มือองค์กรด้วย RAG พร้อมอ้างอิงชื่อไฟล์และหน้า
+## Deploy
+1. Push โฟลเดอร์นี้ขึ้น GitHub (ให้ `index.html` และ `api/` อยู่ที่ root ของ repo)
+2. vercel.com → Add New Project → เลือก repo → Framework Preset: **Other** → Deploy
+3. Settings → Environment Variables เพิ่ม `GEMINI_API_KEY` (ขอฟรีที่ aistudio.google.com/apikey) แล้ว Redeploy
 
-## Workflow
-พนักงานพิมพ์คำถาม → Embedding ค้นหาชิ้นเอกสารที่เกี่ยวข้อง → Gemini สกัดคำตอบ (ตอบจากเอกสารเท่านั้น) → แสดงคำตอบ + แหล่งอ้างอิง + ปุ่ม feedback
-
-## วิธีรัน
-```
-pip install -r requirements.txt
-streamlit run app.py
-```
-ใส่ Gemini API Key ที่แถบด้านซ้าย (หรือตั้งตัวแปร `GEMINI_API_KEY`)
-
-## Deploy (Streamlit Community Cloud)
-1. Push repo นี้ขึ้น GitHub
-2. ไปที่ share.streamlit.io → New app → เลือก repo และไฟล์ `app.py`
-3. Advanced settings → Secrets ใส่ `GEMINI_API_KEY = "your-key"`
-
-## Tech
-Streamlit, Google Gemini (gemini-embedding-001 + gemini-2.5-flash), pypdf, NumPy
+เปิดใช้งานแล้ว API Key อยู่ฝั่งเซิร์ฟเวอร์ ผู้ใช้ไม่ต้องกรอกเอง
