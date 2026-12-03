@@ -1,6 +1,6 @@
 """Vercel serverless function: RAG (Gemini embeddings + generation). ไม่ต้องติดตั้งแพ็กเกจเพิ่ม"""
 from http.server import BaseHTTPRequestHandler
-import json, os, math, time, hashlib, urllib.request
+import json, os, math, time, hashlib, urllib.request, urllib.error
 
 BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 SYSTEM = """คุณคือผู้ช่วยตอบคำถามเรื่องระเบียบและสวัสดิการขององค์กร
@@ -25,8 +25,13 @@ CACHE = {}  # sha1(text) -> เวกเตอร์ (ใช้ซ้ำเม�
 def call(model_action, body):
     req = urllib.request.Request(BASE + model_action, json.dumps(body).encode(),
         {"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-    with urllib.request.urlopen(req, timeout=50) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=50) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        # แสดงชื่อโมเดลและเหตุผลจาก Google เพื่อให้หาสาเหตุได้
+        detail = e.read().decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"Gemini {e.code} ({model_action}): {detail}")
 
 def embed(texts, task):
     out = []
@@ -68,10 +73,10 @@ def rag(p):
         c["score"] = round(sum(a * b for a, b in zip(qv, CACHE[k])), 3)
     hits = sorted(cs, key=lambda c: -c["score"])[:int(p.get("topK", 4))]
     ctx = "\n\n".join(f"[{h['source']} หน้า {h['page']}]\n{h['text']}" for h in hits)
-    r = call("gemini-2.5-flash:generateContent", {
+    r = call("gemini-3.8-flash:generateContent", {
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": f"เอกสารอ้างอิง:\n{ctx}\n\nคำถาม: {q}"}]}],
-        "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingBudget": 0}}})
+        "generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}})
     ans = "".join(x.get("text", "") for x in r["candidates"][0]["content"]["parts"])
     return {"answer": ans, "sources": hits, "latency": round(time.time() - t0, 2)}
 
