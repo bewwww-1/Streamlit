@@ -3,6 +3,8 @@ from http.server import BaseHTTPRequestHandler
 import json, os, math, time, hashlib, urllib.request, urllib.error
 
 BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
+# เรียงตามลำดับที่จะลอง ถ้ารุ่นแรกคนใช้เยอะจะสลับไปรุ่นถัดไป
+MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
 SYSTEM = """คุณคือผู้ช่วยตอบคำถามเรื่องระเบียบและสวัสดิการขององค์กร
 กฎ:
 1. ตอบจาก "เอกสารอ้างอิง" ที่ให้มาเท่านั้น ห้ามเดาหรือใช้ความรู้ภายนอก
@@ -22,16 +24,29 @@ SAMPLE = {
 }
 CACHE = {}  # sha1(text) -> เวกเตอร์ (ใช้ซ้ำเมื่อ instance ยังอุ่นอยู่)
 
-def call(model_action, body):
+def call(model_action, body, timeout=50):
     req = urllib.request.Request(BASE + model_action, json.dumps(body).encode(),
         {"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
     try:
-        with urllib.request.urlopen(req, timeout=50) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         # แสดงชื่อโมเดลและเหตุผลจาก Google เพื่อให้หาสาเหตุได้
         detail = e.read().decode("utf-8", "replace")[:300]
-        raise RuntimeError(f"Gemini {e.code} ({model_action}): {detail}")
+        err = RuntimeError(f"Gemini {e.code} ({model_action}): {detail}")
+        err.code = e.code
+        raise err
+
+def generate(body):
+    for i, model in enumerate(MODELS):
+        try:
+            return call(f"{model}:generateContent", body, timeout=15)
+        except (RuntimeError, OSError) as e:
+            # ลองรุ่นถัดไปเฉพาะกรณีชั่วคราว (คนใช้เยอะ/โควตาเต็ม/หมดเวลา) หรือไม่พบรุ่น
+            code = getattr(e, "code", None)
+            if i == len(MODELS) - 1 or code not in (None, 404, 429, 500, 503, 504):
+                raise
+            time.sleep(1)
 
 def embed(texts, task):
     out = []
@@ -73,7 +88,7 @@ def rag(p):
         c["score"] = round(sum(a * b for a, b in zip(qv, CACHE[k])), 3)
     hits = sorted(cs, key=lambda c: -c["score"])[:int(p.get("topK", 4))]
     ctx = "\n\n".join(f"[{h['source']} หน้า {h['page']}]\n{h['text']}" for h in hits)
-    r = call("gemini-3.8-flash:generateContent", {
+    r = generate({
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": f"เอกสารอ้างอิง:\n{ctx}\n\nคำถาม: {q}"}]}],
         "generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}})
